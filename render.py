@@ -8,7 +8,7 @@ html_header = """<!DOCTYPE html>
 <meta property="og:title" content="{title}" />
 <meta property="og:description" content="{desc}" />
 <meta property="og:image" content="https://lp0.ink/apple-touch-icon.png" />
-<meta property="og:url" content="https://lp0.ink" />
+<meta property="og:url" content="https://lp0.ink/{url}" />
 <meta property="og:type" content="article" />
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
@@ -79,14 +79,15 @@ def to_html(name: str) -> str:
 def md_to_title(md: markdown.Markdown) -> str:
     return md.Meta['date'][0] + ". " + md.Meta['title'][0]
 
-def wrap_html(html: str, title: str, desc: str) -> str:
-    return html_header.format(title=title, desc=desc) + html_style + html + html_footer
+def wrap_html(html: str, title: str, desc: str, url: str) -> str:
+    return html_header.format(title=title, desc=desc, url=url) + html_style + html + html_footer
 
 markdown_exts = ['fenced_code', 'smarty', 'meta', 'toc']
 markdown_ext_configs = { 'toc': { 'permalink': '#' }}
 md = markdown.Markdown(extensions=markdown_exts, extension_configs=markdown_ext_configs)
 
 toc_entries = {}
+sitemap_entries = []
 
 for file in os.scandir():
     if file.is_file() and file.name.endswith('.md'):
@@ -108,15 +109,24 @@ for file in os.scandir():
         format_title = md.Meta['title'][0]
         format_date = md.Meta['date'][0]
         html = md.reset().convert(up_md + title_md) + html
-        html = wrap_html(html, format_title, format_date)
+        html = wrap_html(html, format_title, format_date, to_html(file.name))
 
         # "errors" and "encoding" -- from https://python-markdown.github.io/reference/
         with open(to_html(file.name), "w", encoding="utf-8", errors="xmlcharrefreplace") as output_file:
             output_file.write(html)
 
+        sitemap_entries.append(to_html(file.name))
+
 toc_sorted = sorted(toc_entries.items(), reverse=True)
 toc_text = "".join(v for k, v in toc_sorted)
 toc_html = md.reset().convert(toc_text)
-toc_html = wrap_html(toc_html, "lp0.ink", "lp0.ink")
+toc_html = wrap_html(toc_html, "lp0.ink", "lp0.ink", "")
 with open("index.html", "w", encoding="utf-8", errors="xmlcharrefreplace") as output_file:
     output_file.write(toc_html)
+
+with open("sitemap.xml", "w", encoding="utf-8", errors="xmlcharrefreplace") as output_file:
+    output_file.write('<?xml version="1.0" encoding="UTF-8"?>\n')
+    output_file.write('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n')
+    for url in sorted(sitemap_entries):
+        output_file.write("<url><loc>https://lp0.ink/" + url + "</loc></url>\n")
+    output_file.write("</urlset>\n")
